@@ -59,7 +59,9 @@
   outline-offset: 2px;
 }
 .route-map .mapboxgl-ctrl-group,
-.route-map .maplibregl-ctrl-group {
+.route-map .mapboxgl-ctrl-group:not(:empty),
+.route-map .maplibregl-ctrl-group,
+.route-map .maplibregl-ctrl-group:not(:empty) {
   overflow: hidden;
   border: 1px solid var(--color-border);
   background: var(--color-card);

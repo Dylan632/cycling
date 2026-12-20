@@ -112,7 +112,7 @@ export function MapboxRouteCanvas({
 
   const drawRoutes = useCallback(() => {
     const map = mapRef.current;
-    if (!map || !styleReadyRef.current || !map.isStyleLoaded()) return;
+    if (!map || !styleReadyRef.current) return;
     const data = { type: 'FeatureCollection' as const, features: routes };
     const source = map.getSource('routes') as
       | mapboxgl.GeoJSONSource
