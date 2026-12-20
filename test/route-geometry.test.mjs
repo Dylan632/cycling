@@ -576,6 +576,38 @@ test('proxies Carto resources through the deployed site origin', async () => {
   );
 });
 
+test('transformCartoRequest uses direct upstream URLs on GitHub Pages hosts', async () => {
+  const { transformCartoRequest } = await vite.ssrLoadModule(
+    '/src/components/RunMap/mapRequest.ts'
+  );
+  const originalWindow = globalThis.window;
+  const openFreeMapStyle = 'https://tiles.openfreemap.org/styles/dark';
+
+  try {
+    globalThis.window = {
+      location: {
+        hostname: 'dylan632.github.io',
+        origin: 'https://dylan632.github.io',
+      },
+    };
+    assert.deepEqual(transformCartoRequest(openFreeMapStyle), {
+      url: openFreeMapStyle,
+    });
+
+    globalThis.window = {
+      location: {
+        hostname: 'records.example',
+        origin: 'https://records.example',
+      },
+    };
+    assert.deepEqual(transformCartoRequest(openFreeMapStyle), {
+      url: `https://records.example/api/map-proxy?url=${encodeURIComponent(openFreeMapStyle)}`,
+    });
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
 test('a cancelled map request is never mistaken for a basemap failure', async () => {
   const { isCancelledMapRequest } = await vite.ssrLoadModule(
     '/src/dashboard/utils/mapRuntime.ts'

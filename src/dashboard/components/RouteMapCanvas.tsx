@@ -1,9 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import * as maplibregl from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as polyline from '@mapbox/polyline';
 import type { Activity } from '../types';
+import { MAPBOX_TOKEN } from '../config';
 import { useLocale } from '../hooks/useLocale';
 import { useActivityMode } from '@/modules/activity/ActivityModeProvider';
 import { transformCartoRequest } from '@/components/RunMap/mapRequest';
@@ -15,6 +24,12 @@ import './RouteMap.css';
 
 // MapLibre v6 needs an explicit Vite-emitted worker URL in production builds.
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
+
+const MapboxCanvas = lazy(() =>
+  import('./MapboxRouteCanvas').then((module) => ({
+    default: module.MapboxRouteCanvas,
+  }))
+);
 
 export interface RouteMapProps {
   activities: Activity[];
@@ -40,12 +55,47 @@ const OPENFREEMAP_STYLE_URLS = {
 const getOpenFreeMapStyle = (dark?: boolean) =>
   dark === false ? OPENFREEMAP_STYLE_URLS.light : OPENFREEMAP_STYLE_URLS.dark;
 
-export function RouteMapCanvas({
+export function RouteMapCanvas(props: RouteMapProps) {
+  const { locale } = useLocale();
+  const [useMapbox, setUseMapbox] = useState(() => Boolean(MAPBOX_TOKEN));
+  const handleMapboxAuthError = useCallback(() => setUseMapbox(false), []);
+  const handleRetryMapbox = useCallback(() => setUseMapbox(true), []);
+
+  if (useMapbox && MAPBOX_TOKEN) {
+    const placeholder = (
+      <div
+        className="flex h-[442px] items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-sm text-[var(--color-muted)]"
+        role="status"
+      >
+        {locale === 'zh' ? '正在加载地图…' : 'Loading map…'}
+      </div>
+    );
+    return (
+      <Suspense fallback={placeholder}>
+        <MapboxCanvas {...props} onAuthError={handleMapboxAuthError} />
+      </Suspense>
+    );
+  }
+
+  return (
+    <MapLibreRouteCanvas
+      {...props}
+      onRetryMapbox={MAPBOX_TOKEN ? handleRetryMapbox : undefined}
+    />
+  );
+}
+
+interface MapLibreRouteCanvasProps extends RouteMapProps {
+  onRetryMapbox?: () => void;
+}
+
+function MapLibreRouteCanvas({
   activities,
   selectedActivity,
   dark,
   onClearSelection,
-}: RouteMapProps) {
+  onRetryMapbox,
+}: MapLibreRouteCanvasProps) {
   const { locale } = useLocale();
   const { profile } = useActivityMode();
   const zh = locale === 'zh';
@@ -359,12 +409,24 @@ export function RouteMapCanvas({
                 ? '底图 · OpenFreeMap'
                 : 'Basemap · OpenFreeMap'}
         </span>
-        {status === 'error' && (
+        {(status === 'error' || onRetryMapbox) && (
           <button
             className="route-map-action"
-            onClick={() => setRetry((value) => value + 1)}
+            onClick={() => {
+              if (onRetryMapbox) {
+                onRetryMapbox();
+                return;
+              }
+              setRetry((value) => value + 1);
+            }}
           >
-            {zh ? '重试' : 'Retry'}
+            {onRetryMapbox
+              ? zh
+                ? '重试 Mapbox'
+                : 'Retry Mapbox'
+              : zh
+                ? '重试'
+                : 'Retry'}
           </button>
         )}
       </div>

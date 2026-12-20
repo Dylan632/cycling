@@ -154,6 +154,7 @@ jobs:
       - name: Build the exact SHA Pages artifact
         env:
           PATH_PREFIX: /${{ github.event.repository.name }}/
+          VITE_MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail

@@ -14,6 +14,9 @@ const MAP_PROXY_HOSTS = {
 
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1']);
 
+const isDirectBasemapHost = (hostname: string): boolean =>
+  LOCAL_HOSTNAMES.has(hostname) || hostname.endsWith('.github.io');
+
 /**
  * Build a same-origin URL for an allowlisted map resource. The Vercel
  * Function receives the encoded target and fetches it server-side, so the
@@ -44,7 +47,7 @@ export const getCartoProxyUrl = (
  */
 export const transformCartoRequest = (requestUrl: string): { url: string } => {
   if (typeof window === 'undefined') return { url: requestUrl };
-  if (LOCAL_HOSTNAMES.has(window.location.hostname)) return { url: requestUrl };
+  if (isDirectBasemapHost(window.location.hostname)) return { url: requestUrl };
 
   return {
     url: getCartoProxyUrl(requestUrl, window.location.origin) ?? requestUrl,
